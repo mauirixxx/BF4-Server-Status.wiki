@@ -146,6 +146,47 @@ Requirements:
 -   Delete/replace the previous ETA message when the display refreshes.
 -   Do not show an ETA where the player-list display is not enabled.
 
+## Player-list in-place refresh
+
+Replace the current wholesale delete-and-repost behavior for persistent
+player-list messages with in-place editing wherever possible.
+
+Refresh behavior:
+
+-   If the rendered roster/content is unchanged, do nothing.
+-   If the same number of message chunks is still required, edit the
+    existing chunks in place.
+-   If more chunks are required, edit/reuse the existing chunks and post
+    only the additional chunks.
+-   If fewer chunks are required, edit/reuse the retained chunks and
+    delete only the excess old chunks.
+-   Preserve stable Discord message IDs wherever possible.
+-   Retain the existing content-hash/no-change optimization.
+
+This should reduce Discord message churn, visible delete/repost flicker,
+and unnecessary API operations.
+
+## Player-list "Last updated" timestamp
+
+Add a Discord-native timestamp to the persistent player-list header.
+
+Intended presentation:
+
+`👥 **BF4 Players — Sloth Alliance Classics** — **Last updated <t:TIMESTAMP:F>**`
+
+Requirements:
+
+-   Use Discord native timestamp markup so the date/time renders in each
+    viewer's local timezone.
+-   Update the timestamp when the displayed player-list content actually
+    changes.
+-   Do not include the timestamp itself in the content-hash comparison;
+    otherwise the changing clock would force a needless edit every scan.
+-   If the roster/content is unchanged, leave both the message and its
+    existing "Last updated" timestamp untouched.
+-   Apply the timestamp consistently to the primary/header chunk when a
+    player list spans multiple Discord messages.
+
 ## Clickable watched-player names
 
 In watched-player alerts, make the displayed player name a clickable
@@ -229,6 +270,29 @@ Separator sizing:
 -   Apply a sensible maximum length if needed.
 -   This is presentation-only; it must not change map-role ping behavior
     or monitoring logic.
+
+## `/refreshserverhz` unresolved-server filtering
+
+Improve `/refreshserverhz` so its server selector/autocomplete only
+offers guild-tracked servers whose tick rate has not yet been
+discovered.
+
+Requirements:
+
+-   Treat an unresolved tick rate as `bf4_servers.tick_rate_hz IS NULL`,
+    or the current equivalent unresolved state after source inspection.
+
+-   Omit servers whose tick rate is already known from the normal
+    selector/autocomplete results.
+
+-   Preserve the existing authorization, command-channel restrictions,
+    and tick-rate discovery logic.
+
+-   If every tracked server in the guild already has a discovered tick
+    rate, respond clearly instead of presenting an empty/broken
+    selector:
+
+    `All tracked servers already have a discovered tick rate.`
 
 ## Remove obsolete legacy announcement columns
 
@@ -453,8 +517,8 @@ The planned deployment spans four continuously interconnected networks:
 192.168.5.0/24
 ```
 
-All four sites are considered viable for normal distributed-worker roles.
-Role placement should be based on measured reliability, capacity,
+All four sites are considered viable for normal distributed-worker
+roles. Role placement should be based on measured reliability, capacity,
 failure-domain independence, and the needs of the final HA design.
 
 ## v3.0.0 database deployment
@@ -560,8 +624,8 @@ Preferred initial topology:
 
 ``` text
 192.168.200.x   PostgreSQL primary/replica site
-192.168.10.x    asynchronous replica / DR candidate
-192.168.21.x    asynchronous replica / DR candidate
+192.168.10.x    asynchronous replica
+192.168.21.x    asynchronous replica
 192.168.5.x     asynchronous replica / DR candidate
 ```
 
@@ -711,30 +775,31 @@ item explicitly redesigns them:
 
 ## Version summary
 
-  -----------------------------------------------------------------------
-  Version                             Primary focus
-  ----------------------------------- -----------------------------------
-  `v2.6.6-pr2`                        Default-server polling priority,
-                                      platform bulk-delete,
-                                      watched-player startup-baseline fix
+  ---------------------------------------------------------------------
+  Version                            Primary focus
+  ---------------------------------- ----------------------------------
+  `v2.6.6-pr2`                       Default-server polling priority,
+                                     platform bulk-delete,
+                                     watched-player startup-baseline
+                                     fix
 
-  `v2.7.0`                            Watched-player scope redesign,
-                                      clickable identities,
-                                      announcement/player-list UX, legacy
-                                      schema cleanup
+  `v2.7.0`                           Watched-player scope redesign,
+                                     clickable identities,
+                                     announcement/player-list UX,
+                                     legacy schema cleanup
 
-  `v3.0.0`                            Distributed workers, DB-backed
-                                      leases/roles, movable Discord
-                                      leadership, coordinated polling
+  `v3.0.0`                           Distributed workers, DB-backed
+                                     leases/roles, movable Discord
+                                     leadership, coordinated polling
 
-  `v3.1.0`                            Dedicated PostgreSQL host,
-                                      migration/bootstrap tooling,
-                                      backup/restore validation
+  `v3.1.0`                           Dedicated PostgreSQL host,
+                                     migration/bootstrap tooling,
+                                     backup/restore validation
 
-  Post-`v3.1` / TBD                   PostgreSQL replicas, stable DB
-                                      endpoint, quorum-based automatic HA
-                                      and disaster-recovery testing
-  -----------------------------------------------------------------------
+  Post-`v3.1` / TBD                  PostgreSQL replicas, stable DB
+                                     endpoint, quorum-based automatic
+                                     HA and disaster-recovery testing
+  ---------------------------------------------------------------------
 
 ------------------------------------------------------------------------
 
