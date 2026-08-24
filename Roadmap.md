@@ -3,7 +3,7 @@ This will be updated whenever I remember to update it 😁
 # BF4 Server Watcher --- Roadmap
 
 > **Status:** Planning document\
-> **Last updated:** 2026-08-22\
+> **Last updated:** 2026-08-23\
 > **Project:** BF4 Server Watcher / Distributed BF4 Server Watcher
 
 This roadmap describes planned work beyond the current `v2.6.6-pr1`
@@ -103,25 +103,27 @@ Planned behavior:
 -   Record/deduplicate the notification so the same session does not
     repeatedly generate startup alerts.
 
-## Keeper pacing experiments
+## Accepted Keeper pacing for PR2
 
-The `v2.6.6-pr1` branch is being used to characterize Keeper's practical
-request limits before finalizing later polling behavior.
-
-The currently promising test family keeps:
+The `v2.6.6-pr1` controlled batching tests are complete for the current
+single-worker deployment. The accepted `v2.6.6-pr2` pacing is:
 
 ``` env
 EXTERNAL_REQUESTS_PER_SECOND=0.33
 KEEPER_BATCH_SIZE=40
-KEEPER_BATCH_PAUSE_SECONDS=180
+KEEPER_BATCH_PAUSE_SECONDS=120
+KEEPER_INTER_SWEEP_COOLDOWN_SECONDS=120
 ```
 
-while progressively testing lower `KEEPER_INTER_SWEEP_COOLDOWN_SECONDS`
-values.
+The `40 / 120 / 120` endurance test completed without recreating the
+Keeper 403/429 rate-limit wall. Real ISP outages during testing were
+identified separately by simultaneous Keeper, Battlelog, and Discord
+connectivity failures and are not treated as Keeper rate-limit failures.
 
-These values are experimental operational findings, not permanent API
-guarantees. PR2 should preserve configurable pacing and robust
-403/429/service-failure handling.
+PR2 should keep these values configurable and preserve the existing
+circuit breaker plus robust 403/429/service-failure handling. Do not
+increase request pressure further in `v2.6.6`; additional tuning belongs
+to a separate controlled test.
 
 ------------------------------------------------------------------------
 
@@ -138,12 +140,24 @@ Intended presentation:
 
 Requirements:
 
--   Use Discord's native timestamp rendering so each user sees local
-    time.
+-   Use Discord's native timestamp rendering so each user sees local time.
 -   Only the word **approximately** is italicized.
 -   Position the ETA message between the map-change announcement and the
     player-list block.
--   Delete/replace the previous ETA message when the display refreshes.
+-   During ordinary refreshes, **edit the existing ETA message in place**.
+-   During ordinary refreshes, edit/reuse the persistent player-list
+    message(s) in place wherever possible.
+-   **On a map change only**, delete/repost the ETA and player-list block
+    after posting/replacing the server/map announcement, preserving:
+
+    ``` text
+    server/map announcement
+    player-list refresh ETA
+    persistent player list
+    ```
+
+-   Do not allow older ETA/player-list messages to remain above a newly
+    posted map-change announcement.
 -   Do not show an ETA where the player-list display is not enabled.
 
 ## Player-list in-place refresh
@@ -164,7 +178,10 @@ Refresh behavior:
 -   Retain the existing content-hash/no-change optimization.
 
 This should reduce Discord message churn, visible delete/repost flicker,
-and unnecessary API operations.
+and unnecessary API operations during normal refreshes. The deliberate
+exception is a **map change**, where the ETA and player-list block are
+deleted/reposted after the new map announcement so the intended message
+order is preserved.
 
 ## Player-list "Last updated" timestamp
 
@@ -511,15 +528,20 @@ Git/Docker deployment remains operator-controlled.
 The planned deployment spans four continuously interconnected networks:
 
 ``` text
-192.168.200.0/24
-192.168.10.0/24
-192.168.21.0/25
-192.168.5.0/24
+192.168.200.0/24   rental
+192.168.10.0/24    makawao
+192.168.5.0/24     honolulu
+192.168.21.0/24    kahului
 ```
 
 All four sites are considered viable for normal distributed-worker
 roles. Role placement should be based on measured reliability, capacity,
 failure-domain independence, and the needs of the final HA design.
+
+The project owns `bf4statusbot.com`. Use it as the planned internal DNS
+namespace for the multi-host deployment. Exact host/FQDN conventions
+remain to be finalized; hostnames should remain stable and should not
+encode temporary worker roles that may move between nodes.
 
 ## v3.0.0 database deployment
 
@@ -602,6 +624,21 @@ unnecessarily turning it into another application host.
 The exact package list and security defaults should be documented and
 version-controlled.
 
+Maintain a living `HOST_SETUP.md` alongside the bootstrap script. The
+normal upload/run sequence must explicitly include:
+
+``` bash
+chmod +x setup-bf4-node.sh
+sudo ./setup-bf4-node.sh worker
+```
+
+The bootstrap script supports `worker`, `database`, and `combined` roles.
+Worker-mode bootstrap has been successfully exercised on fresh hosts.
+Supported Ubuntu LTS targets currently include Ubuntu 24.04 LTS and
+Ubuntu 26.04 LTS. Permanent hostname changes remain optional during
+bootstrap while the final `bf4statusbot.com` naming convention is being
+designed.
+
 ## Backup/restore validation
 
 Before declaring the dedicated DB migration complete:
@@ -623,10 +660,10 @@ high-availability phase. Exact release numbering remains TBD.
 Preferred initial topology:
 
 ``` text
-192.168.200.x   PostgreSQL primary/replica site
-192.168.10.x    asynchronous replica
-192.168.21.x    asynchronous replica
-192.168.5.x     asynchronous replica / DR candidate
+rental    (192.168.200.x)   PostgreSQL primary/replica candidate
+makawao   (192.168.10.x)    asynchronous replica / DR candidate
+kahului   (192.168.21.x)    asynchronous replica / DR candidate
+honolulu  (192.168.5.x)     asynchronous replica / DR candidate
 ```
 
 Prefer asynchronous streaming replication across VPN/WAN links so
@@ -778,10 +815,10 @@ item explicitly redesigns them:
   ---------------------------------------------------------------------
   Version                            Primary focus
   ---------------------------------- ----------------------------------
-  `v2.6.6-pr2`                       Default-server polling priority,
+  `v2.6.6-pr2`                       Accepted 40/120/120 Keeper pacing,
+                                     default-server polling priority,
                                      platform bulk-delete,
-                                     watched-player startup-baseline
-                                     fix
+                                     watched-player startup-baseline fix
 
   `v2.7.0`                           Watched-player scope redesign,
                                      clickable identities,
