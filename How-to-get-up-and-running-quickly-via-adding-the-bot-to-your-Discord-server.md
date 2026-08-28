@@ -6,7 +6,7 @@ This guide is for **Discord administrators adding an existing BF4 Server Watcher
 
 Open:
 
-https://discord.com/oauth2/authorize?client_id=1536920920650682438&permissions=268659712&integration_type=0&scope=bot
+https://add.bf4statusbot.com/
 
 Select your Discord server and authorize the bot.
 
