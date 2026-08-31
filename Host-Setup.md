@@ -146,7 +146,7 @@ convention is being designed.
 
 ## 7. Upload and Execute the Bootstrap Script
 
-After uploading `setup-bf4-node.sh`, **make it executable before running
+After uploading (or downloading via "curl -O https://bf4statusbot.com/setup-bf4-node.sh") `setup-bf4-node.sh`, **make it executable before running
 it**:
 
 ``` bash
